@@ -20,8 +20,10 @@ function mulberry32(a) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+const isTouch = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
 if (isTouch) document.body.classList.add('touch');
+let usedTouch = isTouch;          // switches on the first real touch
+let noLock = !('requestPointerLock' in HTMLCanvasElement.prototype); // fallback: drag to look
 
 // ---------- Telegram ----------
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -604,29 +606,42 @@ let pointerLocked = false;
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'KeyR' && state === 'playing') startReload();
+  if (e.code === 'Space' && state === 'playing') { input.fire = true; e.preventDefault(); }
   if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'paused') resumeGame();
-  else if (e.code === 'KeyP' && state === 'playing') pauseGame();
+  else if ((e.code === 'KeyP' || e.code === 'Escape') && state === 'playing') pauseGame();
 });
-window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+window.addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Space') input.fire = false; });
+let hadLock = false;
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === canvas;
-  if (!pointerLocked && state === 'playing' && !isTouch) pauseGame();
+  if (pointerLocked) hadLock = true;
+  else if (hadLock && state === 'playing') { hadLock = false; pauseGame(); }
 });
+document.addEventListener('pointerlockerror', () => { noLock = true; });
+function tryLock() {
+  if (noLock || pointerLocked || !canvas.requestPointerLock) return;
+  try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { noLock = true; }); } catch (e) { noLock = true; }
+}
+let mouseDrag = false;
 canvas.addEventListener('mousedown', (e) => {
   audioUnlock();
-  if (state !== 'playing' || isTouch) return;
-  if (!pointerLocked) { canvas.requestPointerLock && canvas.requestPointerLock(); return; }
-  if (e.button === 0) input.fire = true;
+  if (state !== 'playing') return;
+  usedTouch = false;
+  if (!pointerLocked && !noLock) { tryLock(); setTimeout(() => { if (!pointerLocked) noLock = true; }, 600); }
+  if (e.button === 0) input.fire = pointerLocked || noLock;
+  mouseDrag = true;
 });
-window.addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; });
+window.addEventListener('mouseup', (e) => { if (e.button === 0) input.fire = false; mouseDrag = false; });
 window.addEventListener('mousemove', (e) => {
-  if (!pointerLocked || state !== 'playing') return;
+  if (state !== 'playing') return;
+  if (!pointerLocked && !(noLock && mouseDrag)) return;
   player.yaw -= e.movementX * 0.0022 * save.sens; player.pitch -= e.movementY * 0.0022 * save.sens;
   player.pitch = clamp(player.pitch, -1.35, 1.35);
 });
 window.addEventListener('pointerdown', (e) => {
   audioUnlock();
   if (state !== 'playing' || e.pointerType === 'mouse') return;
+  if (!usedTouch) { usedTouch = true; document.body.classList.add('touch'); }
   if (e.target.closest && e.target.closest('button')) return;
   if (e.clientX < window.innerWidth * 0.42) {
     if (joy.id !== null) return;
@@ -662,10 +677,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 function readInput() {
   let x = 0, z = 0;
-  if (keys.KeyW || keys.ArrowUp) z -= 1;
-  if (keys.KeyS || keys.ArrowDown) z += 1;
-  if (keys.KeyA || keys.ArrowLeft) x -= 1;
-  if (keys.KeyD || keys.ArrowRight) x += 1;
+  if (keys.KeyW) z -= 1;
+  if (keys.KeyS) z += 1;
+  if (keys.KeyA) x -= 1;
+  if (keys.KeyD) x += 1;
   x += joy.dx; z += joy.dy;
   const l = Math.hypot(x, z);
   if (l > 1) { x /= l; z /= l; }
@@ -825,8 +840,8 @@ async function startLevel(idx) {
   $('hud').classList.remove('hidden');
   state = 'playing'; setBack(pauseGame);
   input.fire = false;
-  if (!isTouch && canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (e) {} }
-  $('hint').textContent = isTouch ? 'Left: move · Right: look · FIRE button (auto-fires on targets)' : 'Click to aim · WASD move · Shift run · LMB fire · R reload';
+  if (!usedTouch) tryLock();
+  $('hint').textContent = usedTouch ? 'Left: move · Right: look · FIRE button (auto-fires on targets)' : 'Click to grab the mouse · WASD move · Mouse aim · Click/Space fire · R reload · Arrows/Q/E also turn';
   $('hint').style.opacity = 0.9;
   showMsg(`${level.W.name.toUpperCase()}<small>WORLD ${level.wi + 1} · LEVEL ${level.li + 1}${level.li === 4 ? ' · BOSS' : ''}</small>`, 2.2);
   lastHud = {}; updateHud(true);
@@ -839,7 +854,7 @@ function pauseGame() {
 function resumeGame() {
   if (state !== 'paused') return;
   state = 'playing'; showScreen(null); setBack(pauseGame);
-  if (!isTouch && canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (e) {} }
+  if (!usedTouch) tryLock();
 }
 function levelComplete() {
   state = 'complete'; if (document.pointerLockElement) document.exitPointerLock();
@@ -913,6 +928,11 @@ function update(dt) {
   readInput();
   const p = player;
   p.inv = Math.max(0, p.inv - dt);
+  // keyboard aiming (works everywhere, even without mouse capture)
+  if (keys.ArrowLeft || keys.KeyQ) p.yaw += dt * 2.4;
+  if (keys.ArrowRight || keys.KeyE) p.yaw -= dt * 2.4;
+  if (keys.ArrowUp) p.pitch = Math.min(1.3, p.pitch + dt * 1.6);
+  if (keys.ArrowDown) p.pitch = Math.max(-1.3, p.pitch - dt * 1.6);
   // --- movement (relative to yaw) ---
   const spd = (input.sprint ? 7.2 : 5.0);
   const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
@@ -968,7 +988,7 @@ function update(dt) {
   const pumpTime = statPump(), shellTime = statShell();
   // auto-fire assist on touch: fire when crosshair is on an enemy
   let wantFire = input.fire;
-  if (isTouch && !wantFire && p.gun === 'ready' && p.mag > 0) {
+  if (usedTouch && !wantFire && p.gun === 'ready' && p.mag > 0) {
     const R = aimRay(); const wt = rayWorld(R.ox, R.oy, R.oz, R.dx, R.dy, R.dz, 26);
     if (rayEnemy(R.ox, R.oy, R.oz, R.dx, R.dy, R.dz, wt)) wantFire = true;
   }
