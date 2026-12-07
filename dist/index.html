@@ -14,43 +14,46 @@
 <!-- In-game HUD -->
 <div id="hud" class="hidden">
   <div class="top safe-top">
-    <div class="hpwrap">
-      <div class="hpbar"><div id="hpfill"></div></div>
-      <span id="hptext">100</span>
-    </div>
+    <button id="pauseBtn" class="iconbtn" aria-label="Pause"><span class="pause-ic"></span></button>
     <div class="center">
       <div id="lvlname">1-1</div>
       <div id="wavetext">Go forward</div>
     </div>
-    <div class="right">
-      <div class="coins"><i class="coin-ic"></i><span id="coins">0</span></div>
-      <button id="pauseBtn" class="iconbtn" aria-label="Pause"><span class="pause-ic"></span></button>
-    </div>
+    <div class="cash">$<span id="coins">0</span></div>
   </div>
   <div id="bossbar" class="hidden">
     <div id="bossname">BOSS</div>
     <div class="bbar"><div id="bossfill"></div></div>
   </div>
+  <div id="crosshair"><i></i><i></i><i></i><i></i></div>
+  <div id="hitmark"></div>
   <div id="msg"></div>
   <div id="hint"></div>
+  <div class="bottom-left">
+    <div class="health"><span class="cross"></span><span id="hptext">100</span></div>
+    <div class="hpbar"><div id="hpfill"></div></div>
+  </div>
+  <div class="ammo"><span id="ammoMag">6</span><span class="slash">/</span><span class="inf">∞</span><div id="shells"></div></div>
   <div id="joyBase"><div id="joyKnob"></div></div>
-  <button id="dashBtn" aria-label="Dash"><span>DASH</span></button>
+  <button id="fireBtn" aria-label="Fire"><span>FIRE</span></button>
+  <button id="reloadBtn" aria-label="Reload"><span>R</span></button>
 </div>
 
 <!-- Title -->
 <div class="screen" id="scrTitle">
   <div class="panel title-panel">
     <div class="logo">STRIKE<span>ZONE</span></div>
-    <div class="sub" id="greet">Clear the waves. Reach the portal.</div>
+    <div class="sub" id="greet">Clear the streets. Reach the exit.</div>
     <button class="btn big" id="btnPlay">PLAY</button>
     <div class="row">
       <button class="btn" id="btnLevels">LEVELS</button>
       <button class="btn" id="btnUpgrades">UPGRADES</button>
     </div>
     <div class="row small">
-      <div class="coins"><i class="coin-ic"></i><span id="titleCoins">0</span></div>
+      <div class="cash">$<span id="titleCoins">0</span></div>
       <button class="btn ghost" id="btnSound">SOUND: ON</button>
     </div>
+    <div class="rotate-tip" id="rotateTip">Tip: turn your phone sideways for a wider view</div>
   </div>
 </div>
 
@@ -67,7 +70,7 @@
 <div class="screen hidden" id="scrUpgrades">
   <div class="panel wide">
     <div class="ptitle">UPGRADES</div>
-    <div class="coins center-coins"><i class="coin-ic"></i><span id="upCoins">0</span></div>
+    <div class="cash center-coins">$<span id="upCoins">0</span></div>
     <div id="upList"></div>
     <button class="btn ghost" id="btnUpBack">BACK</button>
   </div>
@@ -86,7 +89,7 @@
 <!-- Level complete -->
 <div class="screen hidden" id="scrWin">
   <div class="panel">
-    <div class="ptitle win">LEVEL CLEAR</div>
+    <div class="ptitle win">STREET CLEARED</div>
     <div class="stats" id="winStats"></div>
     <button class="btn big" id="btnNext">NEXT LEVEL</button>
     <div class="row">
@@ -99,7 +102,7 @@
 <!-- Game over -->
 <div class="screen hidden" id="scrDead">
   <div class="panel">
-    <div class="ptitle lose">YOU DIED</div>
+    <div class="ptitle lose">YOU'RE DEAD</div>
     <div class="stats" id="deadStats"></div>
     <button class="btn big" id="btnRetry">RETRY</button>
     <div class="row">
@@ -109,7 +112,7 @@
   </div>
 </div>
 
-<div id="loading">LOADING…</div>
+<div id="loading"><div class="ltitle">STRIKE ZONE</div><div class="lbar"><div id="lfill"></div></div><div id="ltext">LOADING…</div></div>
 <script type="module" src="game.js"></script>
 </body>
 </html>
